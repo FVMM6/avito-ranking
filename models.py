@@ -9,11 +9,16 @@ from catboost import CatBoostClassifier
 from metrics import dcg
 
 
+ITERATIONS = {"catboost": 100, "lambdarank": 50}
+SEEDS = (42, 17, 93)
+
+
 @dataclass
 class Searches:
     features: pd.DataFrame
     sizes: np.ndarray
     target: np.ndarray | None
+    ids: np.ndarray
 
     @property
     def pctr(self):
@@ -29,15 +34,17 @@ def read_searches(directory, days=None, training=False):
     if training:
         rows = rows.filter(pl.col("target").max().over("search_id") > 0)
     frame = rows.drop("item_id", "day").collect()
-    groups = frame["search_id"].rle().struct.field("len").to_numpy()
+    runs = frame["search_id"].rle()
+    groups = runs.struct.field("len").to_numpy()
+    ids = runs.struct.field("value").to_numpy()
     labels = frame["target"].to_numpy() if "target" in frame else None
     names = [name for name in frame.columns if name not in {"search_id", "target"}]
     features = pd.DataFrame({name: frame[name].to_numpy() for name in names}, copy=False)
     features["category"] = features["category"].astype("int32")
-    return Searches(features, groups.astype(int), labels)
+    return Searches(features, groups.astype(int), labels, ids)
 
 
-def fit_model(name, train, iterations):
+def fit_model(name, train, iterations, seed=42):
     if name == "lambdarank":
         data = lgb.Dataset(
             train.features,
@@ -55,7 +62,7 @@ def fit_model(name, train, iterations):
             "lambda_l2": 8,
             "feature_fraction": 0.85,
             "num_threads": 4,
-            "seed": 42,
+            "seed": seed,
             "deterministic": True,
             "force_col_wise": True,
             "verbosity": -1,
@@ -72,7 +79,7 @@ def fit_model(name, train, iterations):
             l2_leaf_reg=6,
             one_hot_max_size=50,
             cat_features=["category"],
-            random_seed=42,
+            random_seed=seed,
             thread_count=4,
             allow_writing_files=False,
             verbose=False,
@@ -97,12 +104,17 @@ def standardize(scores, sizes):
     return centered / np.repeat(np.sqrt(variance) + 1e-8, sizes)
 
 
-def forecast(selection, train, data):
+def forecast(selection, train, data, seed=42):
     if not selection:
         return data.pctr
     predictions = []
     for name, iterations in selection.items():
-        model = fit_model(name, train, iterations)
+        model = fit_model(name, train, iterations, seed)
         scores = predict(model, data, iterations)
         predictions.append(standardize(scores, data.sizes))
+    return np.mean(predictions, axis=0)
+
+
+def ensemble(train, data):
+    predictions = [forecast(ITERATIONS, train, data, seed) for seed in SEEDS]
     return np.mean(predictions, axis=0)

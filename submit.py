@@ -1,11 +1,10 @@
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-from models import forecast, read_searches
+from models import ensemble, read_searches
 from prepare import KEYS
 
 
@@ -22,14 +21,13 @@ def align_scores(directory, sample, scores):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("data", type=Path)
-    parser.add_argument("--cache", type=Path, default=Path("artifacts"))
-    parser.add_argument("--output", type=Path, default=Path("submissions/submission.csv"))
+    parser.add_argument("--cache", type=Path, default=Path("artifacts/v2"))
+    parser.add_argument("--output", type=Path, default=Path("submissions/submission-v2.csv"))
     args = parser.parse_args()
-    plan = json.loads((args.cache / "selection.json").read_text(encoding="utf-8"))
     train = read_searches(args.cache / "train", training=True)
     test = read_searches(args.cache / "test")
     print("Training rows:", len(train.features), "Test rows:", len(test.features))
-    scores = forecast(plan["selected"], train, test)
+    scores = ensemble(train, test)
     answer = align_scores(args.cache / "test", args.data / "sample_submission.csv", scores)
     args.output.parent.mkdir(exist_ok=True, parents=True)
     temporary = args.output.with_suffix(".csv.tmp")

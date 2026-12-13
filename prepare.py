@@ -5,6 +5,7 @@ import pandas as pd
 import polars as pl
 
 from features import make_features
+from relevance import relevance_features
 
 
 KEYS = ["search_id", "item_id"]
@@ -36,7 +37,10 @@ def prepare(path, destination, seen):
             raise ValueError("Each search must belong to one day and one split")
         seen.update(days.index)
         frame = frame.sort_values(KEYS).reset_index(drop=True)
-        features = make_features(frame)
+        features = pd.concat(
+            [make_features(frame), relevance_features(frame)],
+            axis=1,
+        ).astype("float32")
         features["pctr"] = frame["pctr"]
         features["day"] = frame["day"].astype("int8")
         if "target" in frame:
@@ -54,7 +58,7 @@ def prepare(path, destination, seen):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("data", type=Path)
-    parser.add_argument("--cache", type=Path, default=Path("artifacts"))
+    parser.add_argument("--cache", type=Path, default=Path("artifacts/v2"))
     args = parser.parse_args()
     seen = set()
     for name in ["train", "test"]:

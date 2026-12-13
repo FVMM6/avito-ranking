@@ -25,3 +25,15 @@ def paired_interval(baseline, candidate, seed=42):
         samples = rng.choice(difference, size=(100, len(difference)))
         means.extend(samples.mean(axis=1))
     return np.quantile(means, [0.025, 0.975]).tolist()
+
+
+def query_interval(differences, queries, seed=42):
+    labels, index = np.unique(queries, return_inverse=True)
+    totals = np.bincount(index, weights=differences)
+    sizes = np.bincount(index)
+    rng = np.random.default_rng(seed)
+    means = []
+    for _ in range(40):
+        samples = rng.integers(len(labels), size=(100, len(labels)))
+        means.extend(totals[samples].sum(axis=1) / sizes[samples].sum(axis=1))
+    return np.quantile(means, [0.025, 0.975]).tolist()
