@@ -1,0 +1,32 @@
+{
+  "validation": {
+    "pctr": 0.281074877695988,
+    "lambdarank_50": 0.3023264412813373,
+    "lambdarank_100": 0.3032860548696109,
+    "lambdarank_200": 0.3023542024469825,
+    "lambdarank": 0.3023264412813373,
+    "catboost_100": 0.30696101104479045,
+    "catboost_200": 0.30667737844068726,
+    "catboost_400": 0.30586153076702655,
+    "catboost": 0.30696101104479045,
+    "blend": 0.3088500557012252
+  },
+  "active_searches": 5958,
+  "configurations": {
+    "pctr": {},
+    "lambdarank": {
+      "lambdarank": 50
+    },
+    "catboost": {
+      "catboost": 100
+    },
+    "blend": {
+      "catboost": 100,
+      "lambdarank": 50
+    }
+  },
+  "selected": {
+    "catboost": 100,
+    "lambdarank": 50
+  }
+}
